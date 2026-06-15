@@ -4,6 +4,28 @@ import { drizzle } from 'drizzle-orm/neon-serverless';
 import { Pool } from '@neondatabase/serverless';
 import * as schema from './schema';
 
+// Load .env manually in standalone script context
+const envPath = path.join(process.cwd(), '.env');
+if (fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf8');
+  for (const line of envContent.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith('#')) {
+      const idx = trimmed.indexOf('=');
+      if (idx !== -1) {
+        const key = trimmed.slice(0, idx).trim();
+        let val = trimmed.slice(idx + 1).trim();
+        if (val.startsWith('"') && val.endsWith('"')) {
+          val = val.slice(1, -1);
+        } else if (val.startsWith("'") && val.endsWith("'")) {
+          val = val.slice(1, -1);
+        }
+        process.env[key] = val;
+      }
+    }
+  }
+}
+
 const DB_FILE = path.join(process.cwd(), 'ecommerce_db.json');
 const databaseUrl = process.env.DATABASE_URL;
 const isDbConfigured = !!databaseUrl;
@@ -179,6 +201,45 @@ async function seed() {
     try {
       const pool = new Pool({ connectionString: databaseUrl });
       const db = drizzle(pool, { schema });
+
+      console.log('Inserting seed categories...');
+      for (const cat of categoryData) {
+        await db.insert(schema.categories).values({
+          id: cat.id,
+          name: cat.name,
+          slug: cat.slug,
+          description: `${cat.name} products`,
+          image: cat.images[0],
+          createdAt: new Date()
+        }).onConflictDoNothing();
+      }
+
+      console.log('Inserting seed users...');
+      const usersToSeed = [
+        {
+          id: 'user-admin',
+          name: 'Admin User',
+          email: 'admin@example.com',
+          password: 'admin123',
+          avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&auto=format&fit=crop&q=60',
+          role: 'admin',
+          status: 'active',
+          createdAt: new Date()
+        },
+        {
+          id: 'user-customer',
+          name: 'Jane Doe',
+          email: 'customer@example.com',
+          password: 'customer123',
+          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=60',
+          role: 'customer',
+          status: 'active',
+          createdAt: new Date()
+        }
+      ];
+      for (const u of usersToSeed) {
+        await db.insert(schema.users).values(u).onConflictDoNothing();
+      }
 
       console.log('Inserting seed products...');
       for (const prod of generatedProducts) {
