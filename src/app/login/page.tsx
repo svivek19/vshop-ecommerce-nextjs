@@ -46,8 +46,10 @@ function LoginContent() {
         addToast("Invalid email or password credentials.", "error");
       } else {
         addToast("Logged in successfully!", "success");
-        router.push(callbackUrl);
-        router.refresh();
+        // Ensure Next.js middleware gets the new session cookie by forcing a full browser reload/redirect
+        setTimeout(() => {
+          window.location.href = callbackUrl;
+        }, 150);
       }
     } catch (e) {
       addToast("An error occurred during authentication.", "error");
